@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurant-innglassing – 3D-modell</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#cfe2f0}
+  canvas{display:block}
+  #panel{position:absolute;top:16px;left:16px;width:300px;box-sizing:border-box;max-height:calc(100vh - 32px);overflow-y:auto;padding:16px 18px 18px;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);color:#1d2630}
+  h1{font-size:17px;margin:0 0 2px}
+  .sub{font-size:12px;color:#5b6773;margin-bottom:6px}
+  h2{font-size:11px;color:#6a7682;margin:16px 0 0;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+  label{display:flex;justify-content:space-between;font-size:13px;margin:10px 0 4px}
+  label span{font-variant-numeric:tabular-nums;color:#3b4a58;font-weight:600}
+  input[type=range]{width:100%;margin:0;accent-color:#2f6db5}
+  input[type=text]{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #c5ced8;border-radius:7px;font-size:14px}
+  .seg{display:flex;gap:4px;background:#e2e8ef;border-radius:8px;padding:3px}
+  .seg button{flex:1;background:none;color:#1d2630;padding:6px 4px;font-weight:500;font-size:12px}
+  .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap}
+  .sw{width:28px;height:22px;border-radius:5px;border:2px solid #fff;cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+  .sw.active{box-shadow:0 0 0 2px #1d2630}
+  .row{display:flex;gap:8px;margin-top:12px}
+  button{flex:1;padding:9px 10px;border:0;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;background:#2f6db5;color:#fff}
+  button:hover{filter:brightness(1.08)}
+  button.sec{background:#e2e8ef;color:#1d2630}
+  button.tg{background:#e2e8ef;color:#1d2630}
+  button.tg.on{background:#1d2630;color:#fff}
+  #info{margin-top:14px;font-size:12px;line-height:1.6;color:#3b4a58;border-top:1px solid #d9e0e7;padding-top:10px}
+  #info b{color:#1d2630;font-variant-numeric:tabular-nums}
+  .hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:12px;color:#33414e;background:rgba(255,255,255,.75);padding:5px 12px;border-radius:20px;white-space:nowrap}
+  label i{font-style:normal}
+  /* Elita Inex: tilpasning når modellen vises inne i nettsiden */
+  body.embed .hint{left:auto;right:12px;transform:none}
+  body.embed #dl{display:none}
+  #quoteBtn{display:none;width:100%;margin-top:10px;padding:11px 12px;border-radius:980px;background:#0071e3;font-size:14px}
+  body.embed #quoteBtn{display:block}
+  @media (max-width: 760px){
+    #panel{top:auto;bottom:10px;left:10px;right:10px;width:auto;max-height:46%;padding:12px 14px}
+    .hint{display:none}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1 data-t="title">Restaurant-innglassing</h1>
+  <div class="sub" data-t="sub">Innglasset uteservering med glasstak, skyvevegger og dobbeldør</div>
+
+  <h2 data-t="hDims">Mål</h2>
+  <label><i data-t="width">Bredde</i> <span id="vW"></span></label>
+  <input id="sW" type="range" min="6" max="14" step="0.5">
+  <label><i data-t="depth">Dybde</i> <span id="vD"></span></label>
+  <input id="sD" type="range" min="2.5" max="5" step="0.1">
+  <label><i data-t="front">Høyde foran</i> <span id="vH"></span></label>
+  <input id="sH" type="range" min="2.3" max="2.8" step="0.05">
+  <label><i data-t="slope">Takhelning</i> <span id="vS"></span></label>
+  <input id="sS" type="range" min="5" max="12" step="1">
+
+  <h2 data-t="hOpen">Åpning</h2>
+  <label><i data-t="openF">Front</i> <span id="vOF"></span></label>
+  <input id="sOF" type="range" min="0" max="1" step="0.01">
+  <label><i data-t="openS">Sider</i> <span id="vOS"></span></label>
+  <input id="sOS" type="range" min="0" max="1" step="0.01">
+  <label><i data-t="door">Inngangsdør</i> <span id="vDo"></span></label>
+  <input id="sDo" type="range" min="0" max="1" step="0.01">
+
+  <h2 data-t="hLook">Utseende</h2>
+  <label><i data-t="sign">Navn på skiltet</i></label>
+  <input id="name" type="text" maxlength="24" value="RESTAURANT">
+  <label><i data-t="wallGlass">Glass i veggene</i></label>
+  <div class="seg" id="gWall"></div>
+  <label><i data-t="roof">Tak</i></label>
+  <div class="seg" id="gRoof"></div>
+  <label><i data-t="frame">Ramme</i> <span id="vR"></span></label>
+  <div class="swatches" id="frames"></div>
+
+  <div class="row">
+    <button id="heat" class="tg on" data-t="heat">Varmelamper</button>
+    <button id="night" class="tg" data-t="night">Kveld</button>
+  </div>
+  <div class="row">
+    <button id="toggle">Åpne alle</button>
+    <button id="dl" class="sec" data-t="dl">Last ned .glb</button>
+  </div>
+  <button id="quoteBtn" data-t="quote">Be om tilbud</button>
+  <div id="info"></div>
+</div>
+<div class="hint">Dra for å rotere · høyreklikk for å flytte · scroll for å zoome</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------- Parametre ----------
+const FLOOR = 0.1;           // plattingens høyde over fortauet
+const BEAM_H = 0.18;
+const state = {
+  width: 9, depth: 3.8, front: 2.5, slope: 7, openF: 0.25, openS: 0, door: 0,
+  wall: 'klart', roof: 'klart', frame: 5, heaters: true, night: false, name: 'RESTAURANT',
+};
+const FRAMES = [
+  { name: 'Hvit (RAL 9016)', c: '#eeeeea' },
+  { name: 'Krem (RAL 9001)', c: '#e6dfcc' },
+  { name: 'Lys grå (RAL 7035)', c: '#c5c7c4' },
+  { name: 'Sølv (RAL 9006)', c: '#a5a8a6', metal: true },
+  { name: 'Mørkegrå (RAL 7022)', c: '#4b4d46' },
+  { name: 'Antrasitt (RAL 7016)', c: '#383e42' },
+  { name: 'Sort (RAL 9005)', c: '#1c1d1f' },
+  { name: 'Bronse', c: '#6b5138', metal: true },
+  { name: 'Brun (RAL 8014)', c: '#4a3627' },
+];
+const GLASS = {
+  klart: { label: 'Klart', color: '#e4f1f2', opacity: .13, roughness: .02, edge: '#8fb5a8' },
+  tonet: { label: 'Tonet', color: '#38434a', opacity: .62, roughness: .03, edge: '#3f4f4c' },
+  matt:  { label: 'Matt',  color: '#f3f5f5', opacity: .74, roughness: .45, edge: '#c9d6d2' },
+  opal:  { label: 'Opal',  color: '#f4f3ee', opacity: .82, roughness: .6,  edge: '#d7d6cf' },
+};
+
+// ---------- Elita Inex: språk (no/mk/sq/en) og innebygging i nettsiden ----------
+const params = new URLSearchParams(location.search);
+const EMBED = params.has('embed');
+if (EMBED) document.body.classList.add('embed');
+let LANG = params.get('lang') || 'no';
+const TX = {
+  no: { title: 'Restaurant-innglassing', sub: 'Innglasset uteservering med glasstak, skyvevegger og dobbeldør',
+    hDims: 'Mål', width: 'Bredde', depth: 'Dybde', front: 'Høyde foran', slope: 'Takhelning',
+    hOpen: 'Åpning', openF: 'Front', openS: 'Sider', door: 'Inngangsdør', closed: 'Lukket',
+    hLook: 'Utseende', sign: 'Navn på skiltet', wallGlass: 'Glass i veggene', roof: 'Tak', frame: 'Ramme',
+    heat: 'Varmelamper', night: 'Kveld', openAll: 'Åpne alle', closeAll: 'Lukk alle', dl: 'Last ned .glb',
+    g_klart: 'Klart', g_tonet: 'Tonet', g_matt: 'Matt', g_opal: 'Opal',
+    area: 'Grunnflate', seats: 'Sitteplasser', tables: n => `${n} bord à 2`, panels: 'Skyvbare glassfelt', pcs: 'stk',
+    dbl: 'dobbeldør 1,8 m', wallH: 'Høyde ved fasaden', frontShort: 'foran',
+    hint: 'Dra for å rotere · høyreklikk for å flytte · scroll for å zoome', hintEmbed: 'Dra for å rotere · klikk og scroll for å zoome',
+    exportFail: 'Eksport feilet: ', quote: 'Be om tilbud på denne innglassingen', signDefault: 'RESTAURANT' },
+  mk: { title: 'Застаклување за ресторан', sub: 'Застаклена тераса со стаклен покрив, лизгачки ѕидови и двокрилна врата',
+    hDims: 'Мерки', width: 'Ширина', depth: 'Длабочина', front: 'Висина напред', slope: 'Наклон на покривот',
+    hOpen: 'Отворање', openF: 'Предна страна', openS: 'Страни', door: 'Влезна врата', closed: 'Затворена',
+    hLook: 'Изглед', sign: 'Натпис на таблата', wallGlass: 'Стакло во ѕидовите', roof: 'Покрив', frame: 'Рамка',
+    heat: 'Грејачи', night: 'Вечер', openAll: 'Отвори ги сите', closeAll: 'Затвори ги сите', dl: 'Преземи .glb',
+    g_klart: 'Проѕирно', g_tonet: 'Затемнето', g_matt: 'Матно', g_opal: 'Опал',
+    area: 'Површина', seats: 'Места за седење', tables: n => `${n} маси по 2`, panels: 'Лизгачки стаклени панели', pcs: 'парч.',
+    dbl: 'двокрилна врата 1,8 m', wallH: 'Висина кај фасадата', frontShort: 'напред',
+    hint: 'Повлечете за ротирање · десен клик за поместување · скролајте за зум', hintEmbed: 'Повлечете за ротирање · кликнете и скролајте за зум',
+    exportFail: 'Извозот не успеа: ', quote: 'Побарај понуда за ова застаклување', signDefault: 'РЕСТОРАН' },
+  sq: { title: 'Xhamim për restorant', sub: 'Tarracë e xhamuar me çati xhami, mure rrëshqitëse dhe derë të dyfishtë',
+    hDims: 'Përmasat', width: 'Gjerësia', depth: 'Thellësia', front: 'Lartësia përpara', slope: 'Pjerrësia e çatisë',
+    hOpen: 'Hapja', openF: 'Përpara', openS: 'Anët', door: 'Dera hyrëse', closed: 'E mbyllur',
+    hLook: 'Pamja', sign: 'Teksti i tabelës', wallGlass: 'Xhami i mureve', roof: 'Çatia', frame: 'Korniza',
+    heat: 'Ngrohëse', night: 'Mbrëmje', openAll: 'Hapi të gjitha', closeAll: 'Mbyll të gjitha', dl: 'Shkarko .glb',
+    g_klart: 'E qartë', g_tonet: 'E errësuar', g_matt: 'Mat', g_opal: 'Opal',
+    area: 'Sipërfaqja', seats: 'Vende ulëse', tables: n => `${n} tavolina për 2`, panels: 'Panele xhami rrëshqitëse', pcs: 'copë',
+    dbl: 'derë e dyfishtë 1,8 m', wallH: 'Lartësia te fasada', frontShort: 'përpara',
+    hint: 'Tërhiqni për ta rrotulluar · klik i djathtë për ta lëvizur · rrota për zmadhim', hintEmbed: 'Tërhiqni për ta rrotulluar · klikoni dhe përdorni rrotën për zmadhim',
+    exportFail: 'Eksportimi dështoi: ', quote: 'Kërko ofertë për këtë xhamim', signDefault: 'RESTORANT' },
+  en: { title: 'Restaurant glass enclosure', sub: 'Glazed terrace with glass roof, sliding walls and double door',
+    hDims: 'Dimensions', width: 'Width', depth: 'Depth', front: 'Front height', slope: 'Roof pitch',
+    hOpen: 'Opening', openF: 'Front', openS: 'Sides', door: 'Entrance door', closed: 'Closed',
+    hLook: 'Appearance', sign: 'Sign text', wallGlass: 'Wall glass', roof: 'Roof', frame: 'Frame',
+    heat: 'Heaters', night: 'Evening', openAll: 'Open all', closeAll: 'Close all', dl: 'Download .glb',
+    g_klart: 'Clear', g_tonet: 'Tinted', g_matt: 'Frosted', g_opal: 'Opal',
+    area: 'Floor area', seats: 'Seats', tables: n => `${n} tables for 2`, panels: 'Sliding glass panels', pcs: 'pcs',
+    dbl: 'double door 1.8 m', wallH: 'Height at façade', frontShort: 'front',
+    hint: 'Drag to rotate · right-click to pan · scroll to zoom', hintEmbed: 'Drag to rotate · click and scroll to zoom',
+    exportFail: 'Export failed: ', quote: 'Request a quote for this enclosure', signDefault: 'RESTAURANT' },
+};
+const FRAME_NAMES = {
+  mk: ['Бела (RAL 9016)', 'Крем (RAL 9001)', 'Светлосива (RAL 7035)', 'Сребрена (RAL 9006)', 'Темносива (RAL 7022)', 'Антрацит (RAL 7016)', 'Црна (RAL 9005)', 'Бронза', 'Кафена (RAL 8014)'],
+  sq: ['E bardhë (RAL 9016)', 'Krem (RAL 9001)', 'Gri e çelët (RAL 7035)', 'Argjend (RAL 9006)', 'Gri e errët (RAL 7022)', 'Antracit (RAL 7016)', 'E zezë (RAL 9005)', 'Bronz', 'Kafe (RAL 8014)'],
+  en: ['White (RAL 9016)', 'Cream (RAL 9001)', 'Light grey (RAL 7035)', 'Silver (RAL 9006)', 'Dark grey (RAL 7022)', 'Anthracite (RAL 7016)', 'Black (RAL 9005)', 'Bronze', 'Brown (RAL 8014)'],
+};
+FRAMES.forEach(p => { p.no = p.name; });
+const T = k => (TX[LANG] && TX[LANG][k] !== undefined ? TX[LANG][k] : TX.no[k]);
+function applyTexts() {
+  if (!TX[LANG]) LANG = 'no';
+  document.documentElement.lang = LANG;
+  FRAMES.forEach((p, i) => { p.name = FRAME_NAMES[LANG] ? FRAME_NAMES[LANG][i] : p.no; });
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
+  document.querySelectorAll('[data-g]').forEach(el => { el.textContent = T('g_' + el.dataset.g); });
+  document.querySelector('.hint').textContent = T(EMBED ? 'hintEmbed' : 'hint');
+  document.title = T('title') + ' – 3D';
+}
+applyTexts();
+
+// ---------- Renderer ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#d3e4f0', 40, 110);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.3;
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 300);
+camera.position.set(10.5, 4.6, 14.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-1.8, 1.9, 2.4);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 1.2;
+controls.maxDistance = 40;
+if (EMBED) {
+  // Innebygd i nettsiden: ikke kapre side-scroll før brukeren har klikket i modellen
+  controls.enableZoom = false;
+  renderer.domElement.addEventListener('pointerdown', () => { controls.enableZoom = true; });
+  document.documentElement.addEventListener('mouseleave', () => { controls.enableZoom = false; });
+  if (matchMedia('(pointer: coarse)').matches) renderer.domElement.style.touchAction = 'pan-y';
+}
+
+const skyU = {
+  top: { value: new THREE.Color('#5a95d0') }, horizon: { value: new THREE.Color('#d8e8f3') },
+  ground: { value: new THREE.Color('#cfdbe0') }, sunDir: { value: new THREE.Vector3() }, sunAmt: { value: 1 },
+};
+const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: skyU,
+  vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform vec3 top,horizon,ground,sunDir; uniform float sunAmt; varying vec3 vP;
+    void main(){ float h = vP.y;
+      vec3 c = h > 0. ? mix(horizon, top, pow(clamp(h,0.,1.), .55)) : ground;
+      float s = max(dot(normalize(vP), sunDir), 0.);
+      c += sunAmt * vec3(1.,.95,.85) * (pow(s, 600.) * 4. + pow(s, 12.) * .25);
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+scene.add(sky);
+
+const hemi = new THREE.HemisphereLight('#dbeeff', '#8a7b60', 0.45);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1dc', 3.6);
+sun.position.set(6, 13, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 45 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 3;
+sun.shadow.blurSamples = 12;
+scene.add(sun);
+skyU.sunDir.value.copy(sun.position).normalize();
+
+const composer = new EffectComposer(renderer,
+  new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 16 });
+gtao.blendIntensity = 0.8;
+composer.addPass(gtao);
+composer.addPass(new OutputPass());
+
+// ---------- Hjelpere ----------
+function makeCanvas(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h); return c;
+}
+function canvasTex(canvas, rx = 1, ry = 1) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function speckle(ctx, w, h, n, a, sw = 2, sh = 1) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = Math.random() < .5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
+    ctx.fillRect(Math.random() * w | 0, Math.random() * h | 0, sw, sh);
+  }
+}
+function roundedRect(x, y, w, h, r) {
+  const s = new THREE.Shape();
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+function extrudeX(shape, len, bevel = 0.003) {
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: len - 2 * bevel, curveSegments: 12,
+    bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2,
+  });
+  g.rotateY(-Math.PI / 2); g.translate(len / 2 - bevel, 0, 0); g.computeVertexNormals();
+  return g;
+}
+function shadow(m, cast = true, recv = true) { m.castShadow = cast; m.receiveShadow = recv; return m; }
+function addMesh(geo, mat, x, y, z, parent = scene) {
+  const m = shadow(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); parent.add(m); return m;
+}
+const $ = id => document.getElementById(id);
+
+// ---------- Gate og fortau ----------
+const paverTex = canvasTex(makeCanvas(512, 512, (c, w, h) => {
+  c.fillStyle = '#6f6d69'; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+    const l = 62 + Math.random() * 10;
+    c.fillStyle = `hsl(35,4%,${l}%)`; c.fillRect(x * 256 + 3, y * 256 + 3, 250, 250);
+  }
+  speckle(c, w, h, 22000, .07);
+}), 66, 20);
+const sidewalk = shadow(new THREE.Mesh(new THREE.PlaneGeometry(40, 12),
+  new THREE.MeshStandardMaterial({ map: paverTex, roughness: .9 })), false, true);
+sidewalk.rotation.x = -Math.PI / 2; sidewalk.position.set(0, 0, 3); scene.add(sidewalk);
+const asphaltTex = canvasTex(makeCanvas(512, 512, (c, w, h) => {
+  c.fillStyle = '#3d3f42'; c.fillRect(0, 0, w, h); speckle(c, w, h, 40000, .08, 2, 2);
+}), 40, 20);
+const road = shadow(new THREE.Mesh(new THREE.PlaneGeometry(160, 80),
+  new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: .95 })), false, true);
+road.rotation.x = -Math.PI / 2; road.position.set(0, -0.12, 49); scene.add(road);
+addMesh(new THREE.BoxGeometry(40, 0.14, 0.25), new THREE.MeshStandardMaterial({ color: '#9b9a96', roughness: .85 }), 0, -0.05, 9.1);
+for (let i = -8; i <= 8; i++)
+  addMesh(new THREE.BoxGeometry(2.5, 0.005, 0.14), new THREE.MeshStandardMaterial({ color: '#e8e6df', roughness: .7 }), i * 5, -0.115, 15);
+
+// ---------- Restaurantbygg ----------
+const brickTex = canvasTex(makeCanvas(512, 512, (c, w, h) => {
+  c.fillStyle = '#cfc6b8'; c.fillRect(0, 0, w, h);
+  const rows = 14, bh = h / rows, bw = w / 4;
+  for (let r = 0; r < rows; r++) for (let k = -1; k < 5; k++) {
+    const x = k * bw + (r % 2 ? bw / 2 : 0);
+    c.fillStyle = `hsl(${12 + Math.random() * 8},${38 + Math.random() * 12}%,${30 + Math.random() * 10}%)`;
+    c.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
+  }
+  speckle(c, w, h, 15000, .06);
+}), 26, 11);
+const bldg = shadow(new THREE.Mesh(new THREE.BoxGeometry(26, 11, 10),
+  new THREE.MeshStandardMaterial({ map: brickTex, roughness: .9 })));
+bldg.position.set(0, 5.5, -5); scene.add(bldg);
+const plasterMat = new THREE.MeshStandardMaterial({ color: '#2e3134', roughness: .8 });
+addMesh(new THREE.BoxGeometry(26.02, 5.2, 0.02), plasterMat, 0, 2.6, 0.01);
+const stoneMat = new THREE.MeshStandardMaterial({ color: '#d9d4c9', roughness: .75 });
+addMesh(new THREE.BoxGeometry(26.3, 0.28, 0.28), stoneMat, 0, 5.32, 0.1);
+addMesh(new THREE.BoxGeometry(26.3, 0.45, 0.32), stoneMat, 0, 11.1, 0.0);
+
+const alu = new THREE.MeshStandardMaterial({ color: '#202224', roughness: .4, metalness: .5 });
+const storeGlass = new THREE.MeshPhysicalMaterial({ color: '#1f2b33', roughness: .03, metalness: .1, envMapIntensity: 2, clearcoat: 1, emissive: '#ffbf70', emissiveIntensity: 0 });
+const upperGlass = new THREE.MeshPhysicalMaterial({ color: '#25323c', roughness: .04, metalness: .1, envMapIntensity: 2, clearcoat: 1, emissive: '#ffcf8e', emissiveIntensity: 0 });
+function storeWindow(x, w, h, y0, door = false) {
+  const g = new THREE.Group(), t = 0.07;
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), storeGlass); gl.position.set(0, h / 2, 0.025); g.add(gl);
+  for (const [bw, bh, bx, by] of [[w + 2 * t, t, 0, h + t / 2], [w + 2 * t, t, 0, -t / 2], [t, h, -w / 2 - t / 2, h / 2], [t, h, w / 2 + t / 2, h / 2]])
+    addMesh(new THREE.BoxGeometry(bw, bh, 0.08), alu, bx, by, 0.04, g);
+  if (door) {
+    addMesh(new THREE.BoxGeometry(t, h, 0.08), alu, 0, h / 2, 0.04, g);
+    for (const s of [-1, 1]) addMesh(new THREE.BoxGeometry(0.03, 1.0, 0.03), alu, s * 0.12, 1.05, 0.1, g);
+  } else addMesh(new THREE.BoxGeometry(t * .7, h, 0.08), alu, 0, h / 2, 0.04, g);
+  g.position.set(x, y0, 0); scene.add(g);
+}
+storeWindow(0, 1.9, 2.5, 0.06, true);
+for (const x of [-10.2, -6.7, -3.2, 3.2, 6.7, 10.2]) storeWindow(x, 2.7, 3.0, 0.45);
+for (const y of [6.8, 9.3]) for (let i = 0; i < 10; i++) {
+  const x = -11.7 + i * 2.6;
+  const g = new THREE.Group(); g.position.set(x, y, 0); scene.add(g);
+  addMesh(new THREE.BoxGeometry(1.3, 1.75, 0.06), stoneMat, 0, 0, 0.03, g);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.55), upperGlass); gl.position.z = 0.065; g.add(gl);
+  addMesh(new THREE.BoxGeometry(0.05, 1.55, 0.02), new THREE.MeshStandardMaterial({ color: '#f2f0ea' }), 0, 0, 0.075, g);
+  addMesh(new THREE.BoxGeometry(1.45, 0.06, 0.16), stoneMat, 0, -0.9, 0.08, g);
+}
+// Skilt med eget navn
+const signCanvas = document.createElement('canvas'); signCanvas.width = 2048; signCanvas.height = 200;
+const signTex = new THREE.CanvasTexture(signCanvas); signTex.colorSpace = THREE.SRGBColorSpace; signTex.anisotropy = 8;
+function drawSign(text) {
+  const c = signCanvas.getContext('2d'), w = signCanvas.width, h = signCanvas.height;
+  c.clearRect(0, 0, w, h);
+  let size = 130;
+  c.letterSpacing = '18px';
+  do { c.font = `600 ${size}px Georgia, "Times New Roman", serif`; size -= 4; } while (c.measureText(text).width > w * .92 && size > 30);
+  c.fillStyle = '#f3ead6'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(text, w / 2, h / 2 + 6);
+  signTex.needsUpdate = true;
+}
+addMesh(new THREE.BoxGeometry(7.4, 0.78, 0.08), new THREE.MeshStandardMaterial({ color: '#191b1d', roughness: .5, metalness: .3 }), 0, 4.72, 0.06);
+const signMat = new THREE.MeshStandardMaterial({ map: signTex, transparent: true, emissive: '#ffe8c0', emissiveMap: signTex, emissiveIntensity: 0, roughness: .4 });
+const signText = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.7), signMat);
+signText.position.set(0, 4.72, 0.102); scene.add(signText);
+
+// Gatelykt og trær
+const lampHeadMat = new THREE.MeshStandardMaterial({ color: '#fff6df', emissive: '#ffe2a8', emissiveIntensity: 0 });
+{
+  const x = 11.5, z = 8.5;
+  addMesh(new THREE.CylinderGeometry(0.06, 0.09, 6, 12), alu, x, 3, z);
+  addMesh(new THREE.BoxGeometry(0.05, 0.05, 1.0), alu, x, 5.95, z - 0.5);
+  addMesh(new THREE.BoxGeometry(0.35, 0.08, 0.55), alu, x, 5.9, z - 1.0);
+  addMesh(new THREE.BoxGeometry(0.3, 0.02, 0.5), lampHeadMat, x, 5.85, z - 1.0);
+}
+const streetLight = new THREE.PointLight('#ffd9a0', 0, 14, 1.6); streetLight.position.set(11.5, 5.6, 7.5); scene.add(streetLight);
+const barkMat = new THREE.MeshStandardMaterial({ color: '#5a4636', roughness: 1 });
+const treeMat = new THREE.MeshStandardMaterial({ color: '#4b6e3a', roughness: 1, flatShading: true });
+for (const [x, z, s] of [[-12.5, 7.6, 1.15], [14.5, 7.4, 1.0], [-25, 20, 1.6], [24, 22, 1.5]]) {
+  addMesh(new THREE.BoxGeometry(1.1, 0.03, 1.1), alu, x, 0.015, z);
+  addMesh(new THREE.CylinderGeometry(0.1 * s, 0.14 * s, 2.6 * s, 10), barkMat, x, 1.3 * s, z);
+  for (let i = 0; i < 4; i++)
+    addMesh(new THREE.IcosahedronGeometry((1.05 - i * .15) * s, 1), treeMat,
+      x + (Math.random() - .5) * s, (2.8 + i * .7) * s, z + (Math.random() - .5) * s);
+}
+
+// ---------- Materialer for innglassingen ----------
+const frameMat = new THREE.MeshPhysicalMaterial({ color: FRAMES[state.frame].c, roughness: .38, metalness: 0, clearcoat: .4, clearcoatRoughness: .35 });
+const darkMat = new THREE.MeshStandardMaterial({ color: '#25282b', roughness: .55 });
+const steelMat = new THREE.MeshStandardMaterial({ color: '#c9cdd0', roughness: .25, metalness: 1 });
+const gutterMat = new THREE.MeshStandardMaterial({ color: '#3a3d40', roughness: .4, metalness: .5 });
+const ledMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4e0', emissiveIntensity: 1 });
+const bulbMat = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffc874', emissiveIntensity: .6 });
+const wireMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: .6 });
+const heaterMat = new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: .4, metalness: .6 });
+const heaterGlow = new THREE.MeshStandardMaterial({ color: '#552010', emissive: '#ff3a14', emissiveIntensity: 1.5 });
+function glassMats() {
+  return {
+    face: new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0, clearcoat: 1, envMapIntensity: 1.6 }),
+    edge: new THREE.MeshStandardMaterial({ transparent: true, opacity: .75, roughness: .1 }),
+  };
+}
+const wallGlass = glassMats(), roofGlass = glassMats();
+function applyGlass(m, key) {
+  const g = GLASS[key];
+  m.face.color.set(g.color); m.face.opacity = g.opacity; m.face.roughness = g.roughness; m.edge.color.set(g.edge);
+}
+const deckTex = canvasTex(makeCanvas(1024, 128, (c, w, h) => {
+  c.fillStyle = '#8f6440'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    c.strokeStyle = `rgba(${60 + Math.random() * 40},${35 + Math.random() * 20},15,${.08 + Math.random() * .14})`;
+    c.lineWidth = .5 + Math.random() * 2;
+    const y = Math.random() * h; c.beginPath(); c.moveTo(0, y);
+    for (let x = 0; x <= w; x += 64) c.lineTo(x, y + Math.sin(x * .01 + i) * 3);
+    c.stroke();
+  }
+  c.fillStyle = 'rgba(25,14,6,.8)'; c.fillRect(0, 0, w, 6);
+  speckle(c, w, h, 3000, .05);
+}));
+const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, roughness: .82 });
+
+// ---------- Møbler (delte geometrier) ----------
+const marbleMat = new THREE.MeshStandardMaterial({ color: '#efede8', roughness: .25 });
+const blackMetal = new THREE.MeshStandardMaterial({ color: '#1e1f21', roughness: .45, metalness: .6 });
+const rattanMat = new THREE.MeshStandardMaterial({ color: '#b68a55', roughness: .8 });
+const vaseMat = new THREE.MeshStandardMaterial({ color: '#7d9c8a', roughness: .3 });
+const G = {
+  top: new THREE.BoxGeometry(0.7, 0.03, 0.7), ped: new THREE.CylinderGeometry(0.03, 0.03, 0.7, 12),
+  foot: new THREE.CylinderGeometry(0.22, 0.24, 0.02, 24), vase: new THREE.CylinderGeometry(0.03, 0.025, 0.12, 12),
+  seat: new THREE.BoxGeometry(0.42, 0.035, 0.42), back: new THREE.BoxGeometry(0.42, 0.28, 0.03),
+  leg: new THREE.CylinderGeometry(0.012, 0.012, 0.46, 8), backLeg: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
+};
+const furn = new THREE.Group(); scene.add(furn);
+function table(x, z) {
+  const g = new THREE.Group(); g.position.set(x, FLOOR, z); furn.add(g);
+  addMesh(G.top, marbleMat, 0, 0.735, 0, g); addMesh(G.ped, blackMetal, 0, 0.37, 0, g);
+  addMesh(G.foot, blackMetal, 0, 0.01, 0, g); addMesh(G.vase, vaseMat, 0.12, 0.81, -0.1, g);
+  for (const s of [-1, 1]) {
+    const c = new THREE.Group(); c.position.set(s * 0.56, 0, 0); g.add(c);
+    c.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2; // stolene vender mot bordet
+    addMesh(G.seat, rattanMat, 0, 0.46, 0, c); addMesh(G.back, rattanMat, 0, 0.74, -0.2, c);
+    for (const [lx, lz] of [[-.18, .18], [.18, .18]]) addMesh(G.leg, blackMetal, lx, 0.23, lz, c);
+    for (const lx of [-.18, .18]) addMesh(G.backLeg, blackMetal, lx, 0.43, -0.19, c);
+  }
+}
+
+// ---------- Innglassing ----------
+const enc = new THREE.Group(); enc.name = 'Innglassing'; scene.add(enc);
+const pointLights = Array.from({ length: 5 }, () => { const l = new THREE.PointLight('#ffc98a', 0, 8, 1.4); scene.add(l); return l; });
+let S = {};
+
+function makePanel(w, h) {
+  const g = new THREE.Group(); g.name = 'Glassfelt';
+  const e = wallGlass.edge, f = wallGlass.face;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.04, 0.01), [e, e, e, e, f, f]);
+  glass.renderOrder = 2; g.add(glass);
+  addMesh(new THREE.BoxGeometry(w, 0.024, 0.02), frameMat, 0, h / 2 - 0.012, 0, g);
+  addMesh(new THREE.BoxGeometry(w, 0.024, 0.02), frameMat, 0, -h / 2 + 0.012, 0, g);
+  if (h > 1.3) addMesh(new THREE.BoxGeometry(0.014, 0.16, 0.04), steelMat, w / 2 - 0.07, -h / 2 + 1.0, 0, g);
+  return g;
+}
+function makeSection(len, height, key) {
+  const g = new THREE.Group(); g.name = 'Skyveseksjon';
+  const N = THREE.MathUtils.clamp(Math.round(len / 0.75), 2, 7);
+  const tw = N * 0.024 + 0.014;
+  addMesh(new THREE.BoxGeometry(len, 0.022, tw), frameMat, len / 2, 0.011, 0, g).name = 'Bunnskinne';
+  addMesh(new THREE.BoxGeometry(len, 0.05, tw), frameMat, len / 2, height - 0.025, 0, g).name = 'Toppskinne';
+  const ph = height - 0.022 - 0.05 - 0.008, pw = len / N + 0.035;
+  const panels = [];
+  for (let i = 0; i < N; i++) {
+    const p = makePanel(pw, ph);
+    p.position.set(0, 0.026 + ph / 2, (i - (N - 1) / 2) * 0.024); g.add(p); panels.push(p);
+  }
+  return { group: g, panels, N, c0: pw / 2, step: (len - pw) / (N - 1), key };
+}
+// Dørseksjon: dobbel slagdør (1,8 m) midt i, med faste glass på sidene
+function makeDoorSection(len, height) {
+  const g = new THREE.Group(); g.name = 'Dørseksjon';
+  const dw = Math.min(1.8, len - 0.1), side = (len - dw) / 2, t = 0.06;
+  addMesh(new THREE.BoxGeometry(len, 0.05, 0.08), frameMat, len / 2, height - 0.025, 0, g).name = 'Overkarm';
+  addMesh(new THREE.BoxGeometry(len, 0.012, 0.12), steelMat, len / 2, 0.006, 0, g).name = 'Terskel';
+  if (side > 0.12) for (const x0 of [0, side + dw]) {
+    const f = makePanel(side, height - 0.06); f.position.set(x0 + side / 2, (height - 0.06) / 2, 0); g.add(f);
+    addMesh(new THREE.BoxGeometry(0.05, height - 0.05, 0.08), frameMat, x0 === 0 ? side : x0, (height - 0.05) / 2, 0, g);
+  }
+  const leaves = [];
+  const lw = dw / 2 - 0.006, lh = height - 0.07;
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s < 0 ? side : side + dw, 0.012, 0); pivot.name = 'Dørblad';
+    const leaf = new THREE.Group(); leaf.position.x = -s * lw / 2; pivot.add(leaf);
+    const e = wallGlass.edge, f = wallGlass.face;
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(lw - 2 * t, lh - t - 0.2, 0.01), [e, e, e, e, f, f]);
+    gl.position.y = lh / 2 + 0.1 - t / 2 + 0.0; gl.renderOrder = 2; leaf.add(gl);
+    addMesh(new THREE.BoxGeometry(lw, t, 0.05), frameMat, 0, lh - t / 2, 0, leaf);
+    addMesh(new THREE.BoxGeometry(lw, 0.2, 0.05), frameMat, 0, 0.1, 0, leaf);
+    addMesh(new THREE.BoxGeometry(t, lh, 0.05), frameMat, -lw / 2 + t / 2, lh / 2, 0, leaf);
+    addMesh(new THREE.BoxGeometry(t, lh, 0.05), frameMat, lw / 2 - t / 2, lh / 2, 0, leaf);
+    for (const zz of [-0.06, 0.06]) addMesh(new THREE.BoxGeometry(lw * 0.7, 0.03, 0.03), steelMat, 0, 1.05, zz, leaf).name = 'Dørstang';
+    g.add(pivot); leaves.push({ pivot, s });
+  }
+  return { group: g, leaves };
+}
+
+function build() {
+  enc.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  enc.clear(); furn.clear();
+  const W = state.width, D = state.depth, Hf = state.front;
+  const a = THREE.MathUtils.degToRad(state.slope), t = Math.tan(a);
+  const zb = D - 0.06, B = FLOOR;
+  const yTop = B + Hf + BEAM_H;
+  const yb = z => yTop + (zb - z) * t;
+  S = { sections: [], doors: null, panelCount: 0, wallH: yb(0.05), W, D, heaters: 0, tables: 0 };
+
+  // Platting og rampe
+  const plat = shadow(new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, FLOOR, D), deckMat), true, true);
+  plat.position.set(0, FLOOR / 2, D / 2); plat.name = 'Platting'; enc.add(plat);
+  deckTex.repeat.set((W + 0.1) / 2.3, D / 0.13);
+  const ramp = addMesh(new THREE.BoxGeometry(1.9, 0.03, 1.0), deckMat, 0, FLOOR / 2 - 0.012, D + 0.5, enc);
+  ramp.rotation.x = Math.atan(FLOOR / 1.0); ramp.name = 'Rampe';
+
+  // Veggskinne og frontbjelke med renne
+  addMesh(new THREE.BoxGeometry(W + 0.04, 0.14, 0.1), frameMat, 0, yb(0.05) - 0.07, 0.07, enc).name = 'Veggskinne';
+  const beam = shadow(new THREE.Mesh(extrudeX(roundedRect(-0.06, 0, 0.13, BEAM_H, 0.012), W + 0.04), frameMat));
+  beam.position.set(0, B + Hf, zb); beam.name = 'Frontbjelke'; enc.add(beam);
+  const gi = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.006, 0.07), darkMat); gi.position.set(0, yTop - 0.004, zb + 0.025); enc.add(gi);
+  for (const s of [-1, 1]) {
+    const cap = shadow(new THREE.Mesh(extrudeX(roundedRect(-0.064, -0.004, 0.138, BEAM_H + 0.008, 0.014), 0.02, 0.004), darkMat));
+    cap.position.set(s * (W / 2 + 0.03), B + Hf, zb); enc.add(cap);
+  }
+
+  // Stolper – oddetall felt så døra havner midt foran restaurantdøra
+  let nSec = Math.ceil((W - 0.1) / 3.2); if (nSec % 2 === 0) nSec++;
+  const px = Array.from({ length: nSec + 1 }, (_, i) => -W / 2 + 0.05 + i * (W - 0.1) / nSec);
+  for (const x of px) {
+    addMesh(new THREE.BoxGeometry(0.1, Hf, 0.1), frameMat, x, B + Hf / 2, zb, enc).name = 'Stolpe';
+    addMesh(new THREE.BoxGeometry(0.16, 0.012, 0.16), frameMat, x, B + 0.006, zb, enc).name = 'Fotplate';
+  }
+  addMesh(new THREE.CylinderGeometry(0.035, 0.035, Hf + B + 0.05, 16), gutterMat, W / 2 + 0.06, (Hf + B) / 2, zb, enc).name = 'Nedløp';
+
+  // Sidebjelker, veggprofiler og kileglass
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 - 0.05);
+    addMesh(new THREE.BoxGeometry(0.08, BEAM_H, zb - 0.1), frameMat, x, B + Hf + BEAM_H / 2, (zb - 0.1) / 2 + 0.05, enc).name = 'Sidebjelke';
+    addMesh(new THREE.BoxGeometry(0.06, Hf + BEAM_H, 0.06), frameMat, x, B + (Hf + BEAM_H) / 2, 0.05, enc).name = 'Veggprofil';
+    const z0 = 0.08, z1 = zb - 0.06, yS = B + Hf + BEAM_H;
+    const tri = new THREE.Shape();
+    tri.moveTo(z0, yS); tri.lineTo(z1, yS); tri.lineTo(z1, yb(z1)); tri.lineTo(z0, yb(z0)); tri.closePath();
+    const tg = new THREE.ShapeGeometry(tri); tg.rotateY(-Math.PI / 2);
+    const tm = new THREE.Mesh(tg, wallGlass.face); tm.renderOrder = 2; tm.position.x = x; tm.name = 'Kileglass'; enc.add(tm);
+  }
+
+  // Tak: sperrer, glass, dekklister, LED-spotter og varmelamper
+  const nR = Math.max(3, Math.ceil((W - 0.06) / 1.0) + 1);
+  const rx = Array.from({ length: nR }, (_, i) => -W / 2 + 0.03 + i * (W - 0.06) / (nR - 1));
+  const zEnd = D + 0.06, len = zEnd / Math.cos(a), zc = zEnd / 2;
+  const roofGrp = new THREE.Group(); roofGrp.position.set(0, yb(zc), zc); roofGrp.rotation.x = a; roofGrp.name = 'Tak';
+  enc.add(roofGrp);
+  rx.forEach((x, k) => {
+    addMesh(new THREE.BoxGeometry(0.06, 0.1, len), frameMat, x, 0.05, 0, roofGrp).name = 'Sperre';
+    addMesh(new THREE.BoxGeometry(0.07, 0.02, len), frameMat, x, 0.12, 0, roofGrp).name = 'Dekklist';
+    if (k < nR - 1) {
+      const w = rx[k + 1] - x - 0.04, e = roofGlass.edge, f = roofGlass.face;
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.01, len - 0.02), [e, e, f, f, e, e]);
+      gl.position.set((x + rx[k + 1]) / 2, 0.105, 0); gl.renderOrder = 3; gl.name = 'Takglass';
+      roofGrp.add(gl);
+    }
+    if (k > 0 && k < nR - 1) {
+      for (const zz of [-len * 0.3, len * 0.25]) {
+        const led = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.006, 16), ledMat);
+        led.position.set(x, -0.002, zz); led.name = 'LED-spot'; roofGrp.add(led);
+      }
+      if (k % 2 === 1) {
+        const h = new THREE.Group(); h.position.set(x, -0.1, -len * 0.02); h.name = 'Varmelampe'; roofGrp.add(h);
+        addMesh(new THREE.BoxGeometry(0.014, 0.1, 0.02), heaterMat, 0, 0.05, -0.3, h);
+        addMesh(new THREE.BoxGeometry(0.014, 0.1, 0.02), heaterMat, 0, 0.05, 0.3, h);
+        addMesh(new THREE.BoxGeometry(0.14, 0.06, 0.95), heaterMat, 0, -0.01, 0, h);
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.85), heaterGlow); glow.position.y = -0.042; h.add(glow);
+        S.heaters++;
+      }
+    }
+  });
+
+  // Lysslynger (to rader) mellom sperrene
+  const rows = D < 3 ? [0.5] : [0.34, 0.68];
+  for (const f of rows) {
+    const z = D * f, yHigh = yb(z) - 0.07, pts = [];
+    for (let k = 0; k < nR - 1; k++) for (let i = 0; i < 10; i++) {
+      const u = i / 10, x = rx[k] + (rx[k + 1] - rx[k]) * u;
+      pts.push(new THREE.Vector3(x, yHigh - 0.13 * Math.sin(Math.PI * u), z));
+    }
+    pts.push(new THREE.Vector3(rx[nR - 1], yHigh, z));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    enc.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 2, 0.004, 5), wireMat));
+    const nb = Math.floor(curve.getLength() / 0.45);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 12, 8), bulbMat, nb);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < nb; i++) { const p = curve.getPointAt((i + .5) / nb); m.makeTranslation(p.x, p.y - 0.035, p.z); bulbs.setMatrixAt(i, m); }
+    bulbs.name = 'Lysslynge'; enc.add(bulbs);
+  }
+
+  // Front: skyveseksjoner + dørseksjon i midten. Sider: skyveseksjoner mot veggen.
+  const mid = (nSec - 1) / 2;
+  for (let k = 0; k < nSec; k++) {
+    const x0 = px[k] + 0.05, x1 = px[k + 1] - 0.05;
+    if (k === mid) {
+      const d = makeDoorSection(x1 - x0, Hf); d.group.position.set(x0, B, zb); enc.add(d.group); S.doors = d;
+    } else {
+      const s = makeSection(x1 - x0, Hf, 'front'); s.group.position.set(x0, B, zb); enc.add(s.group); S.sections.push(s);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const z0 = 0.08, z1 = zb - 0.05;
+    const s = makeSection(z1 - z0, Hf, 'side');
+    s.group.position.set(side * (W / 2 - 0.05), B, z0); s.group.rotation.y = -Math.PI / 2;
+    enc.add(s.group); S.sections.push(s);
+  }
+  S.panelCount = S.sections.reduce((n, s) => n + s.N, 0);
+  enc.traverse(o => {
+    if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && ![wallGlass.face, ledMat, heaterGlow, wireMat].includes(o.material)) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.name === 'Takglass') o.castShadow = GLASS[state.roof].opacity > 0.4;
+  });
+
+  // Bord med to stoler, med midtgang fra døra til restauranten
+  const x0 = -W / 2 + 0.85, x1 = W / 2 - 0.85, z0 = 0.95, z1 = D - 0.9;
+  const nc = Math.max(1, Math.floor((x1 - x0) / 1.8) + 1);
+  for (let i = 0; i < nc; i++) {
+    const x = nc === 1 ? 0 : x0 + i * (x1 - x0) / (nc - 1);
+    if (Math.abs(x) < 1.15) continue;
+    for (let z = z0; z <= z1 + 1e-6; z += 1.4) { table(x, z); S.tables++; }
+  }
+  // Inneklima-lys plasseres jevnt for kveldsmodus
+  pointLights.forEach((l, i) => l.position.set(-W / 2 + (i + .5) * W / pointLights.length, B + Hf - 0.25, D / 2));
+}
+
+function update() {
+  S.sections.forEach(s => {
+    const open = s.key === 'front' ? state.openF : state.openS;
+    const xLast = s.c0 + (s.N - 1) * s.step * (1 - open);
+    s.panels.forEach((p, i) => { p.position.x = Math.min(s.c0 + i * s.step, xLast); });
+  });
+  if (S.doors) for (const { pivot, s } of S.doors.leaves) pivot.rotation.y = s * state.door * THREE.MathUtils.degToRad(85);
+  $('info').innerHTML =
+    `${T('area')}: <b>${(S.W * S.D).toFixed(1)} m²</b> (${S.W.toFixed(1)} × ${S.D.toFixed(1)} m)<br>` +
+    `${T('seats')}: <b>${S.tables * 2}</b> (${T('tables')(S.tables)})<br>` +
+    `${T('panels')}: <b>${S.panelCount} ${T('pcs')}</b> + ${T('dbl')}<br>` +
+    `${T('heat')}: <b>${S.heaters} ${T('pcs')}</b><br>` +
+    `${T('wallH')}: <b>${S.wallH.toFixed(2)} m</b> · ${T('frontShort')}: <b>${state.front.toFixed(2)} m</b>`;
+}
+
+function applyTime() {
+  const n = state.night;
+  sun.intensity = n ? 0.25 : 3.6; sun.color.set(n ? '#9fb4ff' : '#fff1dc');
+  hemi.intensity = n ? 0.12 : 0.45;
+  scene.environmentIntensity = n ? 0.05 : 0.3;
+  skyU.top.value.set(n ? '#070d1f' : '#5a95d0'); skyU.horizon.value.set(n ? '#27304a' : '#d8e8f3');
+  skyU.ground.value.set(n ? '#1a2030' : '#cfdbe0'); skyU.sunAmt.value = n ? 0 : 1;
+  scene.fog.color.set(n ? '#1b2235' : '#d3e4f0');
+  bulbMat.emissiveIntensity = n ? 5 : .6;
+  ledMat.emissiveIntensity = n ? 4 : 1;
+  storeGlass.emissiveIntensity = n ? .55 : 0;
+  upperGlass.emissiveIntensity = n ? .22 : 0;
+  signMat.emissiveIntensity = n ? 1.6 : 0;
+  lampHeadMat.emissiveIntensity = n ? 3 : 0;
+  streetLight.intensity = n ? 25 : 0;
+  pointLights.forEach(l => l.intensity = n ? 6 : 0);
+  renderer.toneMappingExposure = n ? 1.25 : 1.05;
+  applyHeat();
+}
+function applyHeat() { heaterGlow.emissiveIntensity = state.heaters ? (state.night ? 3 : 1.4) : 0; }
+
+// ---------- UI ----------
+const sliders = { sW: 'width', sD: 'depth', sH: 'front', sS: 'slope', sOF: 'openF', sOS: 'openS', sDo: 'door' };
+const live = ['openF', 'openS', 'door'];
+function syncLabels() {
+  $('vW').textContent = state.width.toFixed(1) + ' m';
+  $('vD').textContent = state.depth.toFixed(1) + ' m';
+  $('vH').textContent = state.front.toFixed(2) + ' m';
+  $('vS').textContent = state.slope + '°';
+  $('vOF').textContent = Math.round(state.openF * 100) + ' %';
+  $('vOS').textContent = Math.round(state.openS * 100) + ' %';
+  $('vDo').textContent = state.door < .02 ? T('closed') : Math.round(state.door * 85) + '°';
+  $('toggle').textContent = (state.openF + state.openS + state.door) / 3 > 0.5 ? T('closeAll') : T('openAll');
+}
+for (const [id, key] of Object.entries(sliders)) {
+  const el = $(id); el.value = state[key];
+  el.oninput = () => {
+    state[key] = +el.value;
+    if (live.includes(key)) anim = null; else build();
+    update(); syncLabels();
+  };
+}
+function segmented(el, opts, key, onPick) {
+  for (const k of opts) {
+    const b = document.createElement('button');
+    b.textContent = T('g_' + k); b.dataset.g = k; b.className = state[key] === k ? 'on' : '';
+    b.onclick = () => { state[key] = k; [...el.children].forEach(c => c.classList.toggle('on', c === b)); onPick(k); };
+    el.appendChild(b);
+  }
+}
+segmented($('gWall'), ['klart', 'tonet', 'matt'], 'wall', k => applyGlass(wallGlass, k));
+segmented($('gRoof'), ['klart', 'tonet', 'opal'], 'roof', k => {
+  applyGlass(roofGlass, k);
+  enc.traverse(o => { if (o.name === 'Takglass') o.castShadow = GLASS[k].opacity > 0.4; });
+});
+FRAMES.forEach((p, i) => {
+  const d = document.createElement('div');
+  d.className = 'sw' + (i === state.frame ? ' active' : '');
+  d.title = p.name; d.style.background = p.c;
+  d.onclick = () => {
+    state.frame = i;
+    [...$('frames').children].forEach((c, j) => c.classList.toggle('active', j === i));
+    frameMat.color.set(p.c); frameMat.metalness = p.metal ? .6 : 0; frameMat.roughness = p.metal ? .32 : .38;
+    $('vR').textContent = p.name;
+  };
+  $('frames').appendChild(d);
+});
+$('vR').textContent = FRAMES[state.frame].name;
+let signEdited = false;
+$('name').oninput = e => { signEdited = true; state.name = e.target.value.trim().toUpperCase() || ' '; drawSign(state.name); };
+function defaultSign() {
+  if (signEdited) return;
+  state.name = T('signDefault'); $('name').value = state.name; drawSign(state.name);
+}
+$('heat').onclick = e => { state.heaters = !state.heaters; e.target.classList.toggle('on', state.heaters); applyHeat(); };
+$('night').onclick = e => { state.night = !state.night; e.target.classList.toggle('on', state.night); applyTime(); };
+
+let anim = null;
+$('toggle').onclick = () => {
+  const v = (state.openF + state.openS + state.door) / 3 > 0.5 ? 0 : 1;
+  anim = { openF: v, openS: v, door: v };
+};
+$('dl').onclick = () => {
+  new GLTFExporter().parse(enc, glb => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    a.download = 'restaurant-innglassing.glb'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, err => { console.error(err); alert(T('exportFail') + err.message); }, { binary: true });
+};
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Start ----------
+applyGlass(wallGlass, state.wall);
+applyGlass(roofGlass, state.roof);
+drawSign(state.name);
+defaultSign();
+build(); update(); syncLabels(); applyTime();
+
+// Bytt språk uten å laste modellen på nytt
+function relocalize() {
+  applyTexts();
+  [...$('frames').children].forEach((c, j) => { c.title = FRAMES[j].name; });
+  $('vR').textContent = FRAMES[state.frame].name;
+  defaultSign(); update(); syncLabels();
+}
+
+// Send valgt innglassing (mål, glass og ramme) til tilbudsskjemaet på nettsiden
+$('quoteBtn').onclick = () => {
+  const text = [
+    T('title'),
+    `${T('width')}: ${state.width.toFixed(1)} m`,
+    `${T('depth')}: ${state.depth.toFixed(1)} m`,
+    `${T('front')}: ${state.front.toFixed(2)} m`,
+    `${T('slope')}: ${state.slope}°`,
+    `${T('wallGlass')}: ${T('g_' + state.wall)}`,
+    `${T('roof')}: ${T('g_' + state.roof)}`,
+    `${T('frame')}: ${FRAMES[state.frame].name}`,
+    `${T('area')}: ${(S.W * S.D).toFixed(1)} m²`,
+  ].join('\n');
+  if (window.parent !== window) window.parent.postMessage({ type: 'quote', product: 'glass', text }, location.origin);
+};
+
+const clock = new THREE.Clock();
+let running = false;
+function setRunning(on) {
+  if (on === running) return;
+  running = on;
+  if (on) clock.getDelta();
+  renderer.setAnimationLoop(on ? frame : null);
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'lang' && e.data.lang && e.data.lang !== LANG) { LANG = e.data.lang; relocalize(); }
+  if (e.data.type === 'visible') setRunning(!!e.data.v);
+});
+setRunning(true);
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (anim) {
+    let done = true;
+    for (const k of live) {
+      const d = anim[k] - state[k];
+      state[k] += Math.sign(d) * Math.min(0.45 * dt, Math.abs(d));
+      if (Math.abs(anim[k] - state[k]) > 1e-4) done = false;
+      $({ openF: 'sOF', openS: 'sOS', door: 'sDo' }[k]).value = state[k];
+    }
+    if (done) anim = null;
+    update(); syncLabels();
+  }
+  controls.update();
+  composer.render();
+}
+</script>
+</body>
+</html>
