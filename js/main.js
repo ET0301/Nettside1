@@ -288,7 +288,14 @@ window.matchMedia("(min-width: 1181px)").addEventListener("change", (m) => { if 
 (() => {
   const links = [...document.querySelectorAll("#navLinks a:not(.nav__mcta)")];
   const map = new Map();
-  links.forEach((a) => { const s = document.querySelector(a.getAttribute("href")); if (s) map.set(s, a); });
+  // bare lenker til seksjoner på denne siden (#...). Andre lenker (f.eks. faq.html, som
+  // Netlify skriver om til /faq) er ikke gyldige CSS-velgere og må hoppes over.
+  links.forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    if (!/^#[\w-]+$/.test(href)) return;
+    const s = document.getElementById(href.slice(1));
+    if (s) map.set(s, a);
+  });
   if (!map.size || !("IntersectionObserver" in window)) return;
   const visible = new Set();
   const update = () => {
@@ -352,7 +359,8 @@ flyout.addEventListener("click", (e) => {
   const link = e.target.closest("a");
   if (!link) return;
   setFlyout(false);
-  const target = document.querySelector(link.getAttribute("href"));
+  const href = link.getAttribute("href") || "";
+  const target = /^#[\w-]+$/.test(href) ? document.getElementById(href.slice(1)) : null;
   if (target && target.classList.contains("tile")) {
     target.classList.remove("is-highlight");
     void target.offsetWidth;                    // start animasjonen på nytt
