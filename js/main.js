@@ -151,7 +151,7 @@ const I18N = {
   }
 };
 
-const DEFAULT_LANG = "sq"; // språket nye besøkende får
+const DEFAULT_LANG = "en"; // språket nye besøkende får
 let lang = DEFAULT_LANG;
 let colorKey = "color.anthracite";
 
