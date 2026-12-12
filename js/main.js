@@ -151,7 +151,8 @@ const I18N = {
   }
 };
 
-let lang = "mk";
+const DEFAULT_LANG = "sq"; // språket nye besøkende får
+let lang = DEFAULT_LANG;
 let colorKey = "color.anthracite";
 
 // ekstra tekster (FAQ-siden m.m.) fra js/i18n-faq.js
@@ -160,7 +161,7 @@ if (window.I18N_FAQ) Object.keys(window.I18N_FAQ).forEach((l) => Object.assign(I
 const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.mk[key] || key;
 
 function applyLang(next) {
-  if (!I18N[next]) next = "mk";
+  if (!I18N[next]) next = DEFAULT_LANG;
   lang = next;
   document.documentElement.lang = next;
   document.title = t(document.body.dataset.titleKey || "meta.title");
@@ -179,7 +180,6 @@ function applyLang(next) {
     b.classList.toggle("is-active", b.dataset.lang === next);
     b.setAttribute("aria-pressed", b.dataset.lang === next);
   });
-  try { localStorage.setItem("elita-lang", next); } catch (e) {}
   syncMarkiseFrame(next);
 }
 
@@ -255,11 +255,15 @@ document.querySelectorAll(".tiles .tile").forEach((tile) => {
 
 /* ---------- Språkvalg ---------- */
 document.querySelectorAll(".lang button").forEach((b) =>
-  b.addEventListener("click", () => applyLang(b.dataset.lang))
+  b.addEventListener("click", () => {
+    applyLang(b.dataset.lang);
+    // lagres bare når noen faktisk velger språk (gammel nøkkel "elita-lang" ble lagret automatisk)
+    try { localStorage.setItem("elita-lang-choice", b.dataset.lang); } catch (e) {}
+  })
 );
 let saved = null;
-try { saved = localStorage.getItem("elita-lang"); } catch (e) {}
-applyLang(saved || "mk");
+try { saved = localStorage.getItem("elita-lang-choice"); } catch (e) {}
+applyLang(saved || DEFAULT_LANG);
 
 /* ---------- Navigasjon ---------- */
 const nav = document.getElementById("nav");
